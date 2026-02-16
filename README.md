@@ -1,0 +1,1 @@
+# S82-0226-BachelorHome-Building-Smart-Mobile-Experiences-with-Flutter-And-Firebase-team02
