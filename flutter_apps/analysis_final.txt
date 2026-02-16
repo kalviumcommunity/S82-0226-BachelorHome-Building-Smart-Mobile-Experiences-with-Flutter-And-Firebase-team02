@@ -1,0 +1,5 @@
+Analyzing hello_flutter...                                      
+
+  error - The argument type 'CardTheme' can't be assigned to the parameter type 'CardThemeData?'.  - lib\core\theme\app_theme.dart:82:18 - argument_type_not_assignable
+
+1 issue found. (ran in 10.5s)
