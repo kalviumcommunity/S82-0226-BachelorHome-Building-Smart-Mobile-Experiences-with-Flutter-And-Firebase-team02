@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../../../services/firestore_service.dart';
 import '../../data/mock_data.dart';
 import '../widgets/property_card.dart';
 
@@ -11,27 +13,31 @@ class BachelorHomePage extends StatefulWidget {
 }
 
 class _BachelorHomePageState extends State<BachelorHomePage> {
+  final FirestoreService _firestoreService = FirestoreService();
   final Set<String> _selectedFilters = {};
 
-  List<Property> get _filteredProperties {
+  List<QueryDocumentSnapshot> _filterProperties(List<QueryDocumentSnapshot> allProperties) {
     if (_selectedFilters.isEmpty) {
-      return mockProperties;
+      return allProperties;
     }
-    return mockProperties.where((property) {
+    return allProperties.where((doc) {
+      final data = doc.data() as Map<String, dynamic>;
       bool matches = true;
+      final rent = data['rent'] as num? ?? 0;
+      final type = data['type'] as String? ?? '';
+
       if (_selectedFilters.contains("Under ₹8k")) {
-        matches = matches && property.rent < 8000;
+        matches = matches && rent < 8000;
       }
       if (_selectedFilters.contains("PG Only")) {
-        matches = matches && property.type == 'PG';
+        matches = matches && type == 'PG';
       }
       if (_selectedFilters.contains("Single Room")) {
-        matches = matches && property.type == 'Room';
+        matches = matches && type == 'Room';
       }
       if (_selectedFilters.contains("Flat")) {
-        matches = matches && property.type == 'Flat';
+        matches = matches && type == 'Flat';
       }
-      // Add more specific mock logic if needed
       return matches;
     }).toList();
   }
@@ -48,24 +54,36 @@ class _BachelorHomePageState extends State<BachelorHomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final displayProperties = _filteredProperties;
-
     return Scaffold(
       body: SafeArea(
-        child: Column(
-          children: [
-            // 1. Top App Bar & Header
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Row(
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+        child: StreamBuilder<QuerySnapshot>(
+          stream: _firestoreService.getAllProperties(),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+
+            if (snapshot.hasError) {
+              return Center(child: Text('Error: ${snapshot.error}'));
+            }
+
+            final allDocs = snapshot.data?.docs ?? [];
+            final displayDocs = _filterProperties(allDocs);
+
+            return Column(
+              children: [
+                // 1. Top App Bar & Header
+                Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Row(
                     children: [
-                      const Text(
-                        "Location",
-                        style: TextStyle(color: Colors.grey, fontSize: 12),
-                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            "Location",
+                            style: TextStyle(color: Colors.grey, fontSize: 12),
+                          ),
                       Row(
                         children: [
                           const Icon(Icons.location_on, color: Colors.red, size: 16),
@@ -140,7 +158,7 @@ class _BachelorHomePageState extends State<BachelorHomePage> {
                     const SizedBox(height: 24),
 
                     // 4. Featured Listings
-                    if (displayProperties.isEmpty)
+                    if (displayDocs.isEmpty)
                        Center(
                          child: Padding(
                            padding: const EdgeInsets.all(32.0),
@@ -174,9 +192,25 @@ class _BachelorHomePageState extends State<BachelorHomePage> {
                       ListView.builder(
                         shrinkWrap: true, // Important for nested scroll views
                         physics: const NeverScrollableScrollPhysics(),
-                        itemCount: displayProperties.take(3).length, // Show top 3
+                        itemCount: displayDocs.take(3).length, // Show top 3
                         itemBuilder: (context, index) {
-                          return PropertyCard(property: displayProperties[index]);
+                          final doc = displayDocs[index];
+                          final data = doc.data() as Map<String, dynamic>;
+                          final property = Property(
+                            id: doc.id,
+                            title: data['title'] ?? 'No Title',
+                            location: data['location'] ?? 'Unknown Location',
+                            rent: (data['rent'] as num?)?.toDouble() ?? 0.0,
+                            type: data['type'] ?? 'PG',
+                            imageUrl: data['imageUrl'] ?? 'https://via.placeholder.com/150',
+                            galleryImages: List<String>.from(data['galleryImages'] ?? []),
+                            description: data['description'] ?? 'No description',
+                            amenities: List<String>.from(data['amenities'] ?? []),
+                            houseRules: List<String>.from(data['houseRules'] ?? []),
+                            isBachelorFriendly: data['isBachelorFriendly'] ?? true,
+                            rating: (data['rating'] as num?)?.toDouble() ?? 0.0,
+                          );
+                          return PropertyCard(property: property);
                         },
                       ),
                     ],
@@ -200,9 +234,11 @@ class _BachelorHomePageState extends State<BachelorHomePage> {
                       height: 220, // Taller for vertical card feel
                       child: ListView.builder(
                         scrollDirection: Axis.horizontal,
-                        itemCount: mockProperties.length,
+                        itemCount: displayDocs.length,
                         itemBuilder: (context, index) {
-                            final property = mockProperties.reversed.toList()[index]; // Show from bottom
+                            final doc = displayDocs[index]; // Simple reverse not efficient on docs list directly if stream updates
+                            final data = doc.data() as Map<String, dynamic>; 
+                            // Using filtered list for trending too for now, or could use allDocs
                             return Container(
                                 width: 160,
                                 margin: const EdgeInsets.only(right: 12),
@@ -217,7 +253,11 @@ class _BachelorHomePageState extends State<BachelorHomePage> {
                                         Expanded(
                                             child: ClipRRect(
                                                 borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-                                                child: Image.network(property.imageUrl, fit: BoxFit.cover, width: double.infinity),
+                                                child: Image.network(
+                                                  data['imageUrl'] ?? 'https://via.placeholder.com/150',
+                                                  fit: BoxFit.cover, 
+                                                  width: double.infinity
+                                                ),
                                             ),
                                         ),
                                         Padding(
@@ -225,13 +265,13 @@ class _BachelorHomePageState extends State<BachelorHomePage> {
                                             child: Column(
                                                 crossAxisAlignment: CrossAxisAlignment.start,
                                                 children: [
-                                                    Text(property.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                                                    Text(data['title'] ?? 'No Title', maxLines: 2, overflow: TextOverflow.ellipsis,
                                                         style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                                                     const SizedBox(height: 4),
-                                                    Text(property.location, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                                    Text(data['location'] ?? 'Unknown', maxLines: 1, overflow: TextOverflow.ellipsis,
                                                         style: TextStyle(color: Colors.grey[600], fontSize: 11)),
                                                     const SizedBox(height: 6),
-                                                    Text("₹${property.rent.toInt()}/mo",
+                                                    Text("₹${data['rent']}",
                                                         style: TextStyle(color: Theme.of(context).primaryColor, fontWeight: FontWeight.bold, fontSize: 13)),
                                                 ],
                                             ),
@@ -267,8 +307,10 @@ class _BachelorHomePageState extends State<BachelorHomePage> {
                       height: 100,
                       child: ListView.builder(
                         scrollDirection: Axis.horizontal,
-                        itemCount: 5,
+                        itemCount: displayDocs.take(5).length,
                         itemBuilder: (context, index) {
+                            final doc = displayDocs[index];
+                            final data = doc.data() as Map<String, dynamic>;
                             // Circular area chips
                             return Container(
                                 margin: const EdgeInsets.only(right: 16),
@@ -276,7 +318,7 @@ class _BachelorHomePageState extends State<BachelorHomePage> {
                                     children: [
                                         CircleAvatar(
                                             radius: 30,
-                                            backgroundImage: NetworkImage(mockProperties[index].imageUrl),
+                                            backgroundImage: NetworkImage(data['imageUrl'] ?? 'https://via.placeholder.com/150'),
                                         ),
                                         const SizedBox(height: 4),
                                         Text("${(index+1)*0.5} km", style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold))
@@ -292,6 +334,8 @@ class _BachelorHomePageState extends State<BachelorHomePage> {
               ),
             ),
           ],
+            );
+          },
         ),
       ),
     );

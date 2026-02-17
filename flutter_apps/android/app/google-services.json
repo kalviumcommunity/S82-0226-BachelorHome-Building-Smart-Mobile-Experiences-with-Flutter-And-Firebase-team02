@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "134307039381",
+    "project_id": "bachelorhome",
+    "storage_bucket": "bachelorhome.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:134307039381:android:50dc24aed02efe21c3b39c",
+        "android_client_info": {
+          "package_name": "com.bachelorhome.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAK4b1bgm9C8DA5MAzbZ1ZodfKkPaeO7WY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../services/auth_service.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -11,6 +12,16 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   bool isOwner = false;
   bool _isPasswordVisible = false;
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+  final AuthService _authService = AuthService();
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -129,14 +140,16 @@ class _LoginPageState extends State<LoginPage> {
               ),
               const SizedBox(height: 24),
 
-              const TextField(
-                decoration: InputDecoration(
+              TextField(
+                controller: _emailController,
+                decoration: const InputDecoration(
                   labelText: "Email",
                   prefixIcon: Icon(Icons.email_outlined),
                 ),
               ),
               const SizedBox(height: 16),
               TextField(
+                controller: _passwordController,
                 obscureText: !_isPasswordVisible,
                 decoration: InputDecoration(
                   labelText: "Password",
@@ -170,12 +183,23 @@ class _LoginPageState extends State<LoginPage> {
 
               const SizedBox(height: 16),
               ElevatedButton(
-                onPressed: () {
+                onPressed: () async {
                   // Navigate based on role
-                  if (isOwner) {
-                    context.go('/owner/dashboard');
-                  } else {
-                    context.go('/bachelor/home');
+                  final user = await _authService.signIn(
+                    _emailController.text.trim(),
+                    _passwordController.text.trim(),
+                  );
+
+                  if (user != null && context.mounted) {
+                     if (isOwner) {
+                      context.go('/owner/dashboard');
+                    } else {
+                      context.go('/bachelor/home');
+                    }
+                  } else if (context.mounted) {
+                     ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text("Login Failed")),
+                    );
                   }
                 },
                 style: ElevatedButton.styleFrom(

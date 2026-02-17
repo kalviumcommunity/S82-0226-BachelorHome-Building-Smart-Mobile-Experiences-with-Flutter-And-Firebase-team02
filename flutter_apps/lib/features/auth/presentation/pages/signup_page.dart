@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../services/auth_service.dart';
+import '../../../../services/firestore_service.dart';
 
 class SignupPage extends StatefulWidget {
   const SignupPage({super.key});
@@ -13,6 +15,22 @@ class _SignupPageState extends State<SignupPage> {
   bool isOwner = false; // Toggle state for Role Selection
   bool _isPasswordVisible = false;
   bool _isConfirmPasswordVisible = false;
+
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+  final TextEditingController _confirmPasswordController = TextEditingController();
+  final AuthService _authService = AuthService();
+  final FirestoreService _firestoreService = FirestoreService();
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -125,21 +143,24 @@ class _SignupPageState extends State<SignupPage> {
               const SizedBox(height: 24),
 
               // Form Fields
-              const TextField(
-                decoration: InputDecoration(
+              TextField(
+                controller: _nameController,
+                decoration: const InputDecoration(
                   labelText: "Full Name",
                   prefixIcon: Icon(Icons.person_outline),
                 ),
               ),
               const SizedBox(height: 16),
-              const TextField(
-                decoration: InputDecoration(
+              TextField(
+                controller: _emailController,
+                decoration: const InputDecoration(
                   labelText: "Email",
                   prefixIcon: Icon(Icons.email_outlined),
                 ),
               ),
               const SizedBox(height: 16),
               TextField(
+                controller: _passwordController,
                 obscureText: !_isPasswordVisible,
                 decoration: InputDecoration(
                   labelText: "Password",
@@ -158,6 +179,7 @@ class _SignupPageState extends State<SignupPage> {
               ),
               const SizedBox(height: 16),
               TextField(
+                controller: _confirmPasswordController,
                 obscureText: !_isConfirmPasswordVisible,
                 decoration: InputDecoration(
                   labelText: "Confirm Password",
@@ -219,12 +241,49 @@ class _SignupPageState extends State<SignupPage> {
 
               // Sign Up Button
               ElevatedButton(
-                onPressed: () {
-                  // TODO: Implement Signup Logic
-                  if (isOwner) {
-                    context.go('/owner/dashboard');
-                  } else {
-                    context.go('/bachelor/home');
+                onPressed: () async {
+                  if (_passwordController.text != _confirmPasswordController.text) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text("Passwords do not match")),
+                    );
+                    return;
+                  }
+                  
+                  if (!isCheck) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text("Please agree to Terms & Conditions")),
+                    );
+                    return;
+                  }
+
+                  final user = await _authService.signUp(
+                    _emailController.text.trim(),
+                    _passwordController.text.trim(),
+                  );
+
+                  if (user != null && context.mounted) {
+                    // Create Firestore document
+                    if (isOwner) {
+                      await _firestoreService.addOwner(user.uid, {
+                        'name': _nameController.text.trim(),
+                        'email': _emailController.text.trim(),
+                        'role': 'owner',
+                        // Add other default fields or get from UI if available
+                      });
+                      if (context.mounted) context.go('/owner/dashboard');
+                    } else {
+                      await _firestoreService.addUser(user.uid, {
+                        'name': _nameController.text.trim(),
+                        'email': _emailController.text.trim(),
+                        'role': 'bachelor',
+                        'city': 'Bangalore', // Default or get from UI
+                      });
+                      if (context.mounted) context.go('/bachelor/home');
+                    }
+                  } else if (context.mounted) {
+                     ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text("Sign Up Failed")),
+                    );
                   }
                 },
                 style: ElevatedButton.styleFrom(

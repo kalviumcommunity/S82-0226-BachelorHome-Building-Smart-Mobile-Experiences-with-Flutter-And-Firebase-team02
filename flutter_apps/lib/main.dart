@@ -14,10 +14,10 @@ import 'features/bachelor/presentation/layout/bachelor_layout.dart';
 import 'features/owner/presentation/pages/owner_dashboard.dart';
 import 'features/splash/presentation/pages/splash_screen.dart';
 import 'screens/responsive_home.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
 
-void main() {
-  runApp(const MyApp());
-}
+
 
 final GoRouter _router = GoRouter(
   initialLocation: '/',
@@ -119,6 +119,13 @@ final GoRouter _router = GoRouter(
     ),
   ],
 );
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+  runApp(const MyApp());
+}
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
