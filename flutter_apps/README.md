@@ -30,3 +30,48 @@ samples, guidance on mobile development, and a full API reference.
 
 ## Sprint-2 Submission
 Flutter & Dart basics implementation for BachelorHome.
+
+## Responsive Layout Task
+
+### Project Overview
+This module demonstrates how to design responsive and adaptive mobile interfaces in Flutter. The application automatically adjusts its layout based on screen size (mobile vs. tablet/desktop) and orientation.
+
+### Implementation Details
+We used `MediaQuery` to determine screen width and orientation, and `LayoutBuilder` to switch between a single-column layout for mobile and a multi-column layout for larger screens.
+
+#### Code Snippets
+
+**Using MediaQuery:**
+```dart
+final size = MediaQuery.of(context).size;
+final isTabletOrDesktop = size.width > 600;
+```
+
+**Using LayoutBuilder:**
+```dart
+LayoutBuilder(
+  builder: (context, constraints) {
+    if (isTabletOrDesktop) {
+      return _buildWideLayout();
+    } else {
+      return _buildNarrowLayout();
+    }
+  },
+)
+```
+
+### Screenshots
+| Mobile (Portrait) | Tablet/Desktop (Landscape) |
+| :---: | :---: |
+| ![Mobile Layout](https://via.placeholder.com/300x600?text=Mobile+Layout) | ![Wide Layout](https://via.placeholder.com/600x400?text=Wide+Layout) |
+
+### Reflection
+**Challenges:**
+- Determining the correct breakpoint logic (differentiating between typical phones and small tablets).
+- Ensuring that `Expanded` and `Flexible` widgets don't cause overflow errors when switching layouts.
+- Managing state preservation when the layout structure changes completely (though in this stateless example it wasn't an issue).
+
+**Benefits of Responsive Design:**
+- **Consistent User Experience:** Users verify functionality regardless of the device they use.
+- **Maintainability:** A single codebase serves multiple form factors, reducing the need for separate apps.
+- **Future-Proofing:** The app is ready for foldable devices and desktop environments without major refactoring.
